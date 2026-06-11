@@ -1,32 +1,16 @@
 'use client';
 
-import { useMemo, useState, useSyncExternalStore } from 'react';
-import { soundMap, superdough, getAudioContext } from '@strudel/webaudio';
+import { useMemo, useState } from 'react';
+import { superdough, getAudioContext } from '@strudel/webaudio';
+import { useSounds } from '@/lib/strudel/useSounds';
 import { getEngine } from '@/lib/strudel/engine';
 import { insideStringLiteral } from '@/lib/chunks/detect';
 import { removeBank, setBank, setInstrument } from '@/lib/chunks/transforms';
-import { classifySound, groupKits, type KitInfo, type SoundInfo, type SoundKind } from '@/lib/strudel/sounds';
+import { groupKits, type KitInfo, type SoundInfo, type SoundKind } from '@/lib/strudel/sounds';
 import { DRUM_SOUNDS, miniAtoms } from '@/lib/chunks/classify';
 import { usePlayerStore } from '@/lib/state/store';
 
 type Tab = SoundKind | 'all';
-
-function useSounds(): SoundInfo[] {
-  const map = useSyncExternalStore(
-    (cb) => soundMap.listen(cb),
-    () => soundMap.get(),
-    () => ({}),
-  );
-  return useMemo(
-    () =>
-      Object.entries(map ?? {})
-        .filter(([name]) => !name.startsWith('_'))
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .map(([name, entry]) => classifySound(name, (entry as any)?.data ?? {}))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    [map],
-  );
-}
 
 const RENDER_CAP = 250;
 

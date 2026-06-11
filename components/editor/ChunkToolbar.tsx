@@ -76,7 +76,7 @@ export default function ChunkToolbar() {
 
       <button
         type="button"
-        onClick={() => setPanel(panel === 'chunk' ? null : 'chunk')}
+        onClick={() => setPanel('chunk')}
         className={`h-6 rounded-sm border px-2.5 text-xs transition-colors ${
           panel === 'chunk'
             ? 'border-acid-dim bg-acid/10 text-acid'

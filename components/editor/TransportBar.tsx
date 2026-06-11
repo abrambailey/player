@@ -120,7 +120,7 @@ export default function TransportBar({ title, onTitleChange, onShare, onExport, 
       <div className="ml-auto flex items-center gap-2">
         <button
           type="button"
-          onClick={() => setPanel(panel === 'sounds' ? null : 'sounds')}
+          onClick={() => setPanel(panel === 'sounds' ? 'chunk' : 'sounds')}
           className={`h-7 rounded-sm border px-3 text-xs transition-colors ${
             panel === 'sounds'
               ? 'border-acid-dim text-acid'
