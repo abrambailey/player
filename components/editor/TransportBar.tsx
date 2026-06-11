@@ -27,9 +27,10 @@ interface TransportBarProps {
   onTitleChange?: (title: string) => void;
   onShare?: () => void | Promise<void>;
   onExport?: () => void;
+  onReset?: () => void;
 }
 
-export default function TransportBar({ title, onTitleChange, onShare, onExport }: TransportBarProps) {
+export default function TransportBar({ title, onTitleChange, onShare, onExport, onReset }: TransportBarProps) {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const ready = usePlayerStore((s) => s.ready);
   const bpm = usePlayerStore((s) => s.bpm);
@@ -52,9 +53,11 @@ export default function TransportBar({ title, onTitleChange, onShare, onExport }
 
   return (
     <header className="flex items-center gap-4 border-b border-line bg-surface px-4 py-2.5">
-      <h1 className="font-display text-sm font-black tracking-[0.25em] text-acid select-none">
-        PLAYER
-      </h1>
+      <Link href="/" title="all songs">
+        <h1 className="font-display text-sm font-black tracking-[0.25em] text-acid select-none transition-[text-shadow] hover:[text-shadow:0_0_12px_var(--glow)]">
+          PLAYER
+        </h1>
+      </Link>
 
       <div className="h-5 w-px bg-line" />
 
@@ -151,6 +154,13 @@ export default function TransportBar({ title, onTitleChange, onShare, onExport }
           className="h-7 rounded-sm border border-line bg-surface-2 px-3 text-xs text-text-dim hover:border-line-bright hover:text-text"
         >
           export
+        </button>
+        <button
+          type="button"
+          onClick={onReset}
+          className="h-7 rounded-sm border border-line bg-surface-2 px-3 text-xs text-text-dim hover:border-ember-dim hover:text-ember"
+        >
+          reset
         </button>
         <Link
           href="/"

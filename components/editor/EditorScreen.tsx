@@ -10,6 +10,7 @@ import { usePlayerStore } from '@/lib/state/store';
 import { createSong, getSong, saveSong, type Song } from '@/lib/persistence/songs';
 import { buildShareUrl } from '@/lib/persistence/share';
 import { exportSong } from '@/lib/persistence/export';
+import { getEngine } from '@/lib/strudel/engine';
 
 const STARTER_CODE = `// kick & snare
 $: s("bd ~ sd ~ bd bd sd ~").bank("RolandTR909")
@@ -102,6 +103,11 @@ export default function EditorScreen({ songId }: { songId: string }) {
         onExport={() => {
           const current = songRef.current;
           if (current) exportSong(current);
+        }}
+        onReset={() => {
+          if (confirm('Replace this song’s code with the default starter pattern? This can be undone with Cmd+Z.')) {
+            getEngine()?.setCode(STARTER_CODE);
+          }
         }}
       />
 
