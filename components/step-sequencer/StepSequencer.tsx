@@ -21,12 +21,19 @@ function laneRank(sound: string): number {
   return idx === -1 ? LANE_ORDER.length : idx;
 }
 
+/** lane identity is (sound, part) — the same sound may appear in two `,`-stack parts */
+interface ViewLane {
+  sound: string;
+  part: number;
+  cells: boolean[];
+}
+
 export default function StepSequencer({ chunk }: { chunk: ChunkInfo }) {
   const [ghostLanes, setGhostLanes] = useState<string[]>([]);
   const [resizeMode, setResizeMode] = useState<ResizeMode>('spread');
 
   const parsed = useMemo(() => (chunk.miniString !== null ? parseStepGrid(chunk.miniString) : null), [chunk.miniString]);
-  const playhead = usePlayhead(parsed?.ok ? parsed.model.steps || 8 : 0);
+  const playhead = usePlayhead(parsed?.ok ? parsed.model.steps || 8 : 0, parsed?.ok ? (parsed.model.bars ?? 1) : 1);
 
   if (!parsed || chunk.miniRange === null) {
     return <Unsupported reason="no pattern string found in this statement" />;
@@ -36,14 +43,24 @@ export default function StepSequencer({ chunk }: { chunk: ChunkInfo }) {
   }
 
   const model = parsed.model;
+  const bars = model.bars ?? 1;
   const steps = model.steps === 0 ? 8 : model.steps;
-  const laneSounds = [...new Set([...model.lanes.map((l) => l.sound), ...ghostLanes])].sort(
-    (a, b) => laneRank(a) - laneRank(b),
-  );
+  const colsPerBar = steps / bars;
 
-  const lanes = laneSounds.map((sound) => {
-    const existing = model.lanes.find((l) => l.sound === sound);
-    return { sound, cells: existing ? padCells(existing.cells, steps) : new Array(steps).fill(false) };
+  const modelLanes: ViewLane[] = model.lanes.map((l) => ({
+    sound: l.sound,
+    part: l.part ?? 0,
+    cells: padCells(l.cells, steps),
+  }));
+  const ghosts: ViewLane[] = ghostLanes
+    .filter((s) => !modelLanes.some((l) => l.sound === s))
+    .map((sound) => ({ sound, part: 0, cells: new Array(steps).fill(false) }));
+  const lanes = [...modelLanes, ...ghosts].sort((a, b) => a.part - b.part || laneRank(a.sound) - laneRank(b.sound));
+
+  const gridModel = (viewLanes: ViewLane[], nextSteps = steps): StepGridModel => ({
+    steps: nextSteps,
+    ...(bars > 1 ? { bars } : {}),
+    lanes: viewLanes.map((l) => ({ sound: l.sound, part: l.part, cells: [...l.cells] })),
   });
 
   const write = (next: StepGridModel) => {
@@ -54,60 +71,61 @@ export default function StepSequencer({ chunk }: { chunk: ChunkInfo }) {
     replaceRange(engine.view, chunk.miniRange, serializeStepGrid(next), 'chunk.grid');
   };
 
-  const toggleCell = (sound: string, step: number) => {
-    const next: StepGridModel = {
-      steps,
-      lanes: lanes.map((l) => ({
-        sound: l.sound,
-        cells: l.sound === sound ? l.cells.map((c, i) => (i === step ? !c : c)) : [...l.cells],
-      })),
-    };
-    write(next);
+  const toggleCell = (lane: ViewLane, step: number) => {
+    write(
+      gridModel(lanes.map((l) => (l === lane ? { ...l, cells: l.cells.map((c, i) => (i === step ? !c : c)) } : l))),
+    );
   };
 
   const resize = (nextSteps: number) => {
-    write(resizeGrid({ steps, lanes }, nextSteps, resizeMode));
+    write(resizeGrid(gridModel(lanes), nextSteps, resizeMode));
   };
 
-  const clearLane = (sound: string) => {
-    write({
-      steps,
-      lanes: lanes.filter((l) => l.sound !== sound).map((l) => ({ sound: l.sound, cells: [...l.cells] })),
-    });
-    setGhostLanes((g) => g.filter((s) => s !== sound));
+  const clearLane = (lane: ViewLane) => {
+    write(gridModel(lanes.filter((l) => l !== lane)));
+    setGhostLanes((g) => g.filter((s) => s !== lane.sound));
   };
 
+  const laneSounds = lanes.map((l) => l.sound);
   const addableSounds = [...DRUM_SOUNDS].filter((s) => !laneSounds.includes(s)).sort((a, b) => laneRank(a) - laneRank(b));
 
   return (
     <div className="flex flex-col gap-3">
-      {/* steps control */}
+      {/* steps control — multi-bar resolution lives in the string, so no resize */}
       <div className="flex items-center gap-2">
         <span className="silkscreen">steps</span>
-        {[4, 8, 16, 32].map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => resize(n)}
-            className={`h-6 rounded-sm border px-2 text-xs ${
-              steps === n
-                ? 'border-acid-dim text-acid'
-                : 'border-line bg-surface-2 text-text-dim hover:border-line-bright hover:text-text'
-            }`}
-          >
-            {n}
-          </button>
-        ))}
-        <ResizeModeToggle mode={resizeMode} onChange={setResizeMode} />
+        {bars === 1 ? (
+          <>
+            {[4, 8, 16, 32].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => resize(n)}
+                className={`h-6 rounded-sm border px-2 text-xs ${
+                  steps === n
+                    ? 'border-acid-dim text-acid'
+                    : 'border-line bg-surface-2 text-text-dim hover:border-line-bright hover:text-text'
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+            <ResizeModeToggle mode={resizeMode} onChange={setResizeMode} />
+          </>
+        ) : (
+          <span className="text-xs text-text-dim">
+            {bars} bars × {colsPerBar}
+          </span>
+        )}
       </div>
 
       {/* grid */}
       <div className="flex flex-col gap-1.5">
         {lanes.map((lane) => (
-          <div key={lane.sound} className="group/lane flex items-center gap-1.5">
+          <div key={`${lane.part}:${lane.sound}`} className="group/lane flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => clearLane(lane.sound)}
+              onClick={() => clearLane(lane)}
               title={`${DRUM_LABELS[lane.sound.split(':')[0]] ?? lane.sound} — click to clear lane`}
               className="w-10 shrink-0 truncate text-left text-xs text-text-dim hover:text-ember"
             >
@@ -119,8 +137,10 @@ export default function StepSequencer({ chunk }: { chunk: ChunkInfo }) {
                   key={i}
                   type="button"
                   aria-pressed={on}
-                  onClick={() => toggleCell(lane.sound, i)}
+                  onClick={() => toggleCell(lane, i)}
                   className={`h-7 min-w-0 flex-1 rounded-[2px] border transition-all ${
+                    bars > 1 && i > 0 && i % colsPerBar === 0 ? 'ml-1.5' : ''
+                  } ${
                     on
                       ? `border-acid bg-acid/80 shadow-[0_0_6px_var(--glow)] ${i === playhead ? 'brightness-150' : ''}`
                       : i === playhead

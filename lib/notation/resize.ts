@@ -1,5 +1,5 @@
 /**
- * Two resize semantics for step-count changes. A mini string always spans one
+ * Two resize semantics for step-count changes. A flat mini string spans one
  * cycle, so step count = note value (8 steps → 8ths, 16 → 16ths):
  *
  * - "spread" (default): preserve musical time — 8→16 moves a hit on step i to
@@ -7,24 +7,30 @@
  *   quantizes hits onto the coarser grid (a bucket with any hit stays a hit).
  * - "pad": preserve step indices — append/truncate at the end. This compresses
  *   or stretches the groove in time (hardware "pattern length" semantics).
+ *
+ * Multi-bar (`<...>`) patterns don't resize: their column resolution is
+ * intrinsic to the string's bar groups, so both functions return the model
+ * unchanged (the editors hide the resize controls).
  */
 import type { PianoRollModel, StepGridModel } from './model';
 
 export type ResizeMode = 'spread' | 'pad';
 
 export function resizeGrid(model: StepGridModel, nextSteps: number, mode: ResizeMode): StepGridModel {
-  if (nextSteps === model.steps) return model;
+  if (nextSteps === model.steps || (model.bars ?? 1) > 1) return model;
   if (mode === 'pad' || model.steps === 0) {
     return {
+      ...model,
       steps: nextSteps,
-      lanes: model.lanes.map((l) => ({ sound: l.sound, cells: padCells(l.cells, nextSteps) })),
+      lanes: model.lanes.map((l) => ({ ...l, cells: padCells(l.cells, nextSteps) })),
     };
   }
   const from = model.steps;
   return {
+    ...model,
     steps: nextSteps,
     lanes: model.lanes.map((l) => ({
-      sound: l.sound,
+      ...l,
       cells: Array.from({ length: nextSteps }, (_, j) => {
         // bucket of old steps that map into new step j
         const lo = Math.ceil((j * from) / nextSteps);
@@ -41,9 +47,10 @@ export function resizeGrid(model: StepGridModel, nextSteps: number, mode: Resize
 }
 
 export function resizeRoll(model: PianoRollModel, nextSteps: number, mode: ResizeMode): PianoRollModel {
-  if (nextSteps === model.steps) return model;
+  if (nextSteps === model.steps || (model.bars ?? 1) > 1) return model;
   if (mode === 'pad' || model.steps === 0) {
     return {
+      ...model,
       steps: nextSteps,
       notes: model.notes
         .filter((n) => n.start < nextSteps)
@@ -61,6 +68,7 @@ export function resizeRoll(model: PianoRollModel, nextSteps: number, mode: Resiz
   // dedupe collisions from downsampling (same pitch landing on the same step)
   const seen = new Set<string>();
   return {
+    ...model,
     steps: nextSteps,
     notes: notes.filter((n) => {
       const key = `${n.pitch}@${n.start}`;

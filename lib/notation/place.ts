@@ -21,7 +21,7 @@ export function placeNote(
   const groupAt = model.notes.find((n) => n.start === start);
   if (groupAt) {
     return {
-      steps: model.steps,
+      ...model,
       notes: [...model.notes, { pitch, start, duration: groupAt.duration }],
     };
   }
@@ -30,5 +30,5 @@ export function placeNote(
     n.start < start && n.start + n.duration > start ? { ...n, duration: start - n.start } : n,
   );
   notes.push({ pitch, start, duration: Math.max(1, Math.min(duration, nextStart - start)) });
-  return { steps: model.steps, notes };
+  return { ...model, notes };
 }

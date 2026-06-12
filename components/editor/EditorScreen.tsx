@@ -6,21 +6,13 @@ import StrudelEditor from './StrudelEditor';
 import TransportBar from './TransportBar';
 import ChunkToolbar from './ChunkToolbar';
 import ChunkPanel from './ChunkPanel';
+import TimelineStrip from '@/components/timeline/TimelineStrip';
 import { usePlayerStore } from '@/lib/state/store';
 import { createSong, getSong, saveSong, type Song } from '@/lib/persistence/songs';
 import { buildShareUrl } from '@/lib/persistence/share';
 import { exportSong } from '@/lib/persistence/export';
 import { getEngine } from '@/lib/strudel/engine';
-
-const STARTER_CODE = `// kick & snare
-$: s("bd ~ sd ~ bd bd sd ~").bank("RolandTR909")
-
-// hats
-$: s("hh hh hh hh hh hh hh hh").bank("RolandTR909").gain(0.6)
-
-// keys
-$: note("c3 e3 g3 b3 c4 b3 g3 e3").piano().room(0.4)
-`;
+import { STARTER_CODE } from '@/lib/songs/starter';
 
 export default function EditorScreen({ songId }: { songId: string }) {
   const router = useRouter();
@@ -111,6 +103,7 @@ export default function EditorScreen({ songId }: { songId: string }) {
         }}
       />
 
+      <TimelineStrip />
       <ChunkToolbar />
 
       <main className="flex min-h-0 flex-1">

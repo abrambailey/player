@@ -1,10 +1,16 @@
 /** Structured models the visual editors own; parsed from / serialized to mini-notation. */
 
 export interface StepGridModel {
-  /** number of columns (top-level sequence length) */
+  /** number of columns (total, across all bars) */
   steps: number;
-  /** lane order is presentation order; sound is the full token incl. `:variant` */
-  lanes: { sound: string; cells: boolean[] }[];
+  /** cycles the pattern spans (`<...>` alternation); absent = 1, a single-cycle loop */
+  bars?: number;
+  /**
+   * lane order is presentation order; sound is the full token incl. `:variant`.
+   * `part` is the top-level `,`-stack the lane belongs to (absent = 0) — purely
+   * syntactic grouping, preserved so user-written stacks round-trip as written.
+   */
+  lanes: { sound: string; part?: number; cells: boolean[] }[];
 }
 
 export interface RollNote {
@@ -17,8 +23,10 @@ export interface RollNote {
 }
 
 export interface PianoRollModel {
-  /** number of columns the cycle is divided into */
+  /** number of columns (total, across all bars) */
   steps: number;
+  /** cycles the pattern spans (`<...>` alternation); absent = 1, a single-cycle loop */
+  bars?: number;
   notes: RollNote[];
 }
 

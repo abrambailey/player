@@ -29,7 +29,7 @@ export default function PianoRoll({ chunk }: { chunk: ChunkInfo }) {
   const draftRef = useRef<Draft | null>(null);
 
   const parsed = useMemo(() => (chunk.miniString !== null ? parsePianoRoll(chunk.miniString) : null), [chunk.miniString]);
-  const playhead = usePlayhead(parsed?.ok ? parsed.model.steps || DEFAULT_STEPS : 0);
+  const playhead = usePlayhead(parsed?.ok ? parsed.model.steps || DEFAULT_STEPS : 0, parsed?.ok ? (parsed.model.bars ?? 1) : 1);
 
   if (!parsed || chunk.miniRange === null) {
     return <Unsupported reason="no pattern string found in this statement" />;
@@ -39,7 +39,9 @@ export default function PianoRoll({ chunk }: { chunk: ChunkInfo }) {
   }
 
   const model = parsed.model;
+  const bars = model.bars ?? 1;
   const steps = model.steps === 0 ? DEFAULT_STEPS : model.steps;
+  const colsPerBar = steps / bars;
 
   const midis = model.notes.map((n) => pitchToMidi(n.pitch)).filter((m): m is number => m !== null);
   const center = midis.length > 0 ? Math.round((Math.min(...midis) + Math.max(...midis)) / 2) : pitchToMidi('e3')!;
@@ -74,32 +76,41 @@ export default function PianoRoll({ chunk }: { chunk: ChunkInfo }) {
     if (!d) return;
     const start = Math.min(d.startCol, d.endCol);
     const end = Math.max(d.startCol, d.endCol);
-    write(placeNote({ steps, notes: model.notes }, midiToPitch(d.midi), start, end - start + 1));
+    write(placeNote({ ...model, steps }, midiToPitch(d.midi), start, end - start + 1));
   };
 
   const resize = (nextSteps: number) => {
-    write(resizeRoll({ steps, notes: model.notes }, nextSteps, resizeMode));
+    write(resizeRoll({ ...model, steps }, nextSteps, resizeMode));
   };
 
   return (
     <div className="flex flex-col gap-3" onPointerUp={commitDraft} onPointerLeave={commitDraft}>
+      {/* steps control — multi-bar resolution lives in the string, so no resize */}
       <div className="flex items-center gap-2">
         <span className="silkscreen">steps</span>
-        {[4, 8, 16, 32].map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => resize(n)}
-            className={`h-6 rounded-sm border px-2 text-xs ${
-              steps === n
-                ? 'border-acid-dim text-acid'
-                : 'border-line bg-surface-2 text-text-dim hover:border-line-bright hover:text-text'
-            }`}
-          >
-            {n}
-          </button>
-        ))}
-        <ResizeModeToggle mode={resizeMode} onChange={setResizeMode} />
+        {bars === 1 ? (
+          <>
+            {[4, 8, 16, 32].map((n) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => resize(n)}
+                className={`h-6 rounded-sm border px-2 text-xs ${
+                  steps === n
+                    ? 'border-acid-dim text-acid'
+                    : 'border-line bg-surface-2 text-text-dim hover:border-line-bright hover:text-text'
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+            <ResizeModeToggle mode={resizeMode} onChange={setResizeMode} />
+          </>
+        ) : (
+          <span className="text-xs text-text-dim">
+            {bars} bars × {colsPerBar}
+          </span>
+        )}
         {blocked && <span className="ml-auto text-xs text-ember">{blocked}</span>}
       </div>
 
@@ -135,7 +146,7 @@ export default function PianoRoll({ chunk }: { chunk: ChunkInfo }) {
                         e.preventDefault();
                         if (note) {
                           // click a note → delete it
-                          write({ steps, notes: model.notes.filter((n) => n !== note) });
+                          write({ ...model, steps, notes: model.notes.filter((n) => n !== note) });
                         } else {
                           const d = { midi, startCol: col, endCol: col };
                           draftRef.current = d;
@@ -149,7 +160,13 @@ export default function PianoRoll({ chunk }: { chunk: ChunkInfo }) {
                           setDraft(d);
                         }
                       }}
-                      className={`h-full border-r ${col % 4 === 3 ? 'border-line' : 'border-line/40'} transition-colors ${
+                      className={`h-full border-r ${
+                        bars > 1 && (col + 1) % colsPerBar === 0
+                          ? 'border-line-bright'
+                          : col % 4 === 3
+                            ? 'border-line'
+                            : 'border-line/40'
+                      } transition-colors ${
                         note
                           ? `bg-ember/85 ${isNoteStart ? 'rounded-l-[2px]' : ''} shadow-[0_0_5px_var(--ember-glow)] ${col === playhead ? 'brightness-150' : ''}`
                           : inDraft
