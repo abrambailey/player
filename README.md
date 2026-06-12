@@ -1,66 +1,110 @@
 # PLAYER
 
-A song builder on top of [Strudel](https://strudel.cc) — edit live-coding patterns as code, or act on
-selected chunks through visual editors. The code is always the source of truth: every UI edit writes
-back into the text.
+PLAYER is a local-first song builder for [Strudel](https://strudel.cc). It keeps Strudel code as the
+source of truth while adding visual tools for editing patterns, arranging sections, browsing sounds,
+and controlling playback.
+
+The app is built with Next.js, React, CodeMirror, Strudel, and IndexedDB. Songs are saved in the
+browser, can be exported as `.strudel` files, and can be shared through compressed URL hashes.
 
 ## Features
 
-- **Live code editor** (CodeMirror via `@strudel/codemirror`) with active-event highlighting, play/stop
-  transport, and BPM control
-- **Chunk toolbar** — click into any pattern statement to:
-  - **solo** it (output-level hap filtering by source location — no code mutation)
-  - **edit** it visually: drum patterns open a **step sequencer**, melodies open a **piano roll**
-  - apply quick transforms: `+room` / `+lpf` / `+dist`, `×2` / `÷2` speed, `rev`
-- **Effect knobs** bound to the numeric literals in the chain (`.gain(0.6)` etc.); ghost knobs add the call
-- **Sound browser** — search the ~1.5k built-in sounds, click to preview, insert at cursor
-- **Song timeline** — every successful eval is analyzed (`pattern.queryArc` over a detected period)
-  into a multi-lane arrangement strip: per-voice activity, section ruler, click-to-seek, drag-to-loop
-  (gapless pattern-space `ribbon`), lane solo, cycle counter + section skip in the transport. Works
-  for **any** Strudel code — pickRestart timelines, `arrange()`, one giant `stack(...)` — because it
-  reads the evaluated pattern, not the syntax
-- **Arrangement editing** — voices shaped like `"<intro@4 verse@8>".pickRestart({...})` (or
-  `arrange([n, pat], …)`) are recognized in the AST: drag section boundaries (weights rewrite across
-  all voices in one undo step), repoint slots at variants, duplicate variants; the step sequencer /
-  piano roll / solo all work on patterns **nested inside** the pickRestart map. **"Make this a song"**
-  turns today's looping statements into per-voice pickRestart arrangements
-- **Master oscilloscope** fed by an `editPattern` hook routing everything through `.analyze(1)`
-- **Local-first songs** — IndexedDB autosave, song browser, `.strudel` file export/import, and share links
-  with the song compressed into the URL hash (`/s#…`, never touches a server)
+- Live Strudel code editing with CodeMirror and active-event highlighting
+- Play, stop, seek, loop, BPM, and cycle controls
+- Chunk-aware editing for pattern statements
+- Step sequencer for drum patterns
+- Piano roll for melody patterns
+- Effect knobs that update numeric method-chain literals such as `.gain(0.6)`
+- Quick transforms for room, low-pass filter, distortion, speed, and reverse
+- Sound browser for built-in Strudel sounds, with preview and insert-at-cursor
+- Song timeline generated from evaluated Strudel patterns, not syntax alone
+- Arrangement editing for recognized `pickRestart` and `arrange` structures
+- Local song library backed by IndexedDB autosave
+- Import and export for `.strudel`, `.js`, and `.txt` song files
+- Share links that store compressed song data in the URL hash without a server
 
-## Architecture notes
+## How It Works
 
-- `lib/strudel/engine.ts` — facade over `StrudelMirror` (editor + repl + scheduler); all transport,
-  audition, and write-back flows through it
-- `lib/chunks/detect.ts` — acorn parse of the doc → `ChunkInfo` (statement range, head fn, mini-notation
-  string range, method chain with arg ranges)
-- `lib/notation/` — strict editable subset of mini-notation (flat sequences, `~`, `[a,b]`, `@n`, and
-  `[a b]` sub-sequences expanded onto a finer uniform grid) with a deterministic parse ⇄ serialize
-  round-trip (vitest golden tests in `tests/notation/`); anything richer falls back to "edit as code"
-- `lib/strudel/audition.ts` — solo = drop haps whose `hap.context.locations` don't intersect the selected
-  statement range, at the output callback
-- `lib/timeline/` — the timeline stack: `analyze.ts` queries the raw evaluated pattern (captured in the
-  `editPattern` hook — a second headless repl would clobber strudel's global scheduler state) in
-  main-thread-budgeted slices; `period.ts` finds the song's exact rational period (KMP over onset-group
-  tokens — `.cpm()` makes periods non-integer, e.g. 405/4); `attribute.ts` maps haps to lanes by source
-  location; `recognize.ts` / `edits.ts` / `author.ts` are the strict pickRestart/arrange editing subset
-  (same philosophy as `lib/notation/`: deterministic round-trip or fall back to "edit as code");
-  `components/timeline/` is the strip UI
-- transport seek/loop wrap the evaluated pattern (`.early()` / `.ribbon()`) inside the `editPattern`
-  hook and hot-swap it via `repl.setPattern` — the scheduler clock never stops, so both are gapless
-- All `@strudel/*` imports live behind a `ssr: false` boundary (`components/editor/EditorScreenLoader.tsx`)
+PLAYER treats text as the durable format. Visual edits parse the current document, make a constrained
+change, and write the result back to CodeMirror. When the syntax is outside an editor's safe subset,
+the app falls back to code editing instead of guessing.
+
+Key areas:
+
+- `components/editor/` - the main editor surface, transport, chunk toolbar, and visual panels
+- `components/timeline/` - arrangement strip, playhead, ruler, and section editing UI
+- `components/step-sequencer/` - grid editing for drum patterns
+- `components/piano-roll/` - grid editing for pitched material
+- `components/sound-browser/` - searchable sound browser and audition UI
+- `lib/strudel/` - Strudel engine integration, playback, audition, sound loading, and prebaking
+- `lib/chunks/` - source parsing and chunk detection
+- `lib/notation/` - editable mini-notation model, parser, serializer, pitch, and resize logic
+- `lib/timeline/` - pattern analysis, period detection, lane attribution, recognition, and edits
+- `lib/persistence/` - local songs, file export/import, and share URL encoding
+
+## Requirements
+
+- Node.js 20 or newer
+- pnpm
 
 ## Development
 
+Install dependencies:
+
 ```sh
-make install   # pnpm install
-make run-dev   # portless player next dev → https://player.localhost:1355
-make test      # vitest (notation round-trip + pitch tests)
-make build     # next build
+pnpm install
 ```
+
+Run the development server:
+
+```sh
+pnpm dev
+```
+
+The default Next.js dev server runs at `http://localhost:3000`.
+
+This repo also includes Makefile shortcuts. If `portless` is available locally, `make run-dev` runs
+the app at `https://player.localhost:1355`.
+
+```sh
+make install
+make run-dev
+make test
+make lint
+make build
+```
+
+## Testing
+
+Run the test suite:
+
+```sh
+pnpm test
+```
+
+Run linting:
+
+```sh
+pnpm lint
+```
+
+Build for production:
+
+```sh
+pnpm build
+```
+
+## Project Status
+
+PLAYER is an experimental editor for composing with Strudel. The parsing and visual editing layers are
+intentionally conservative: supported structures are round-tripped deterministically, and unsupported
+structures remain editable as code.
 
 ## License
 
-This app builds on [Strudel](https://codeberg.org/uzu/strudel) and
-[superdough](https://www.npmjs.com/package/superdough), which are **AGPL-3.0** licensed. If you deploy
-this app publicly, keep its source available (e.g. a public repo link in the footer).
+PLAYER is released under the GNU Affero General Public License v3.0 or later. See [LICENSE](LICENSE).
+
+This app depends on AGPL-licensed Strudel-related packages, including
+[superdough](https://www.npmjs.com/package/superdough). If you deploy a modified version publicly or
+make it available over a network, make the corresponding source code available to users as required by
+the AGPL.
