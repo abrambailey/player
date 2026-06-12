@@ -170,6 +170,37 @@ export function deleteSection(doc: string, arr: SongArrangement, start: number, 
   return { ok: true, edits };
 }
 
+/**
+ * Remove the [start, end) cycle window from every voice's timeline, shrinking
+ * slots that span it and dropping slots that fall entirely inside. Unlike
+ * deleteSection this needs no slot edges at the endpoints, so it can take a
+ * single cycle out of the middle of a `verse@8`.
+ */
+export function deleteCycles(doc: string, arr: SongArrangement, start: number, end: number): EditResult {
+  if (!fresh(doc, arr)) return fail('arrangement is stale');
+  if (!arr.shared) return fail('voices do not share a timeline');
+  if (arr.voices.some((v) => !isPickVoice(v.match))) return fail('arrange() voices: edit as code');
+  if (!Number.isInteger(start) || !Number.isInteger(end) || !(end > start)) return fail('empty window');
+  if (start < 0 || end > arr.shared.totalCycles) return fail('window is outside the timeline');
+  if (end - start >= arr.shared.totalCycles) return fail('cannot delete the whole song');
+
+  const edits: RangeEdit[] = [];
+  for (const voice of arr.voices) {
+    const match = voice.match as VoiceMatch;
+    const out: { token: string; weight: number }[] = [];
+    let at = 0;
+    for (const slot of weights(match)) {
+      const a = at;
+      const b = at + slot.weight;
+      at = b;
+      const overlap = Math.max(0, Math.min(b, end) - Math.max(a, start));
+      if (slot.weight - overlap > 0) out.push({ ...slot, weight: slot.weight - overlap });
+    }
+    edits.push(reserialize(match, out));
+  }
+  return { ok: true, edits };
+}
+
 /** Duplicate the [start, end) section in place (the copy follows the original). */
 export function duplicateSection(doc: string, arr: SongArrangement, start: number, end: number): EditResult {
   if (!fresh(doc, arr)) return fail('arrangement is stale');

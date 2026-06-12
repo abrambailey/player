@@ -6,6 +6,8 @@ import { getEngine } from '@/lib/strudel/engine';
 import { setAuditionRange } from '@/lib/strudel/audition';
 import { applyLoopRegion, seekTo } from '@/lib/timeline/actions';
 import { firstEditablePos } from '@/lib/chunks/detect';
+import { deleteCycles, type EditResult } from '@/lib/timeline/edits';
+import { replaceRanges } from '@/lib/codemirror/writeback';
 import { arrangementScale } from '@/lib/timeline/recognize';
 import type { SongSection, TimelineLane } from '@/lib/timeline/types';
 import TimelineRuler from './TimelineRuler';
@@ -38,6 +40,7 @@ export default function TimelineStrip() {
   const [follow, setFollow] = useState(true);
   const [dragPreview, setDragPreview] = useState<[number, number] | null>(null);
   const [arrangeOpen, setArrangeOpen] = useState(false);
+  const [cycleMenu, setCycleMenu] = useState<{ cycle: number; x: number; y: number } | null>(null);
   const dragState = useRef<{ startCycle: number; startX: number; onRuler: boolean; moved: boolean } | null>(null);
 
   useEffect(() => {
@@ -55,9 +58,8 @@ export default function TimelineStrip() {
   // a recognized arrangement always shows its full span — freshly authored
   // songs have identical sections (period 1) but a real 24-cycle structure
   const shared = arrangement?.shared ?? null;
-  const displayCycles = shared
-    ? Math.max(cycles, Math.ceil(shared.totalCycles * arrangementScale(period, shared.totalCycles)))
-    : cycles;
+  const scale = shared ? arrangementScale(period, shared.totalCycles) : 1;
+  const displayCycles = shared ? Math.max(cycles, Math.ceil(shared.totalCycles * scale)) : cycles;
   const degenerate = displayCycles <= 2 && period !== null;
 
   const fitPx = canvasWidth > 0 ? canvasWidth / displayCycles : 12;
@@ -107,6 +109,26 @@ export default function TimelineStrip() {
 
   const onDoubleClick = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('[data-ruler]')) void applyLoopRegion(null);
+  };
+
+  // ── right-click: structural edits on the recognized arrangement ──
+  const arrangementEditable =
+    shared !== null && arrangement !== null && arrangement.voices.every((v) => v.match.kind !== 'arrange');
+
+  const onContextMenu = (e: React.MouseEvent) => {
+    if (!arrangementEditable || !shared) return;
+    const cycle = Math.floor(cycleAt(e) / scale);
+    if (cycle < 0 || cycle >= shared.totalCycles) return;
+    e.preventDefault();
+    setCycleMenu({ cycle, x: e.clientX, y: e.clientY });
+  };
+
+  const removeCycles = (start: number, end: number) => {
+    setCycleMenu(null);
+    const engine = getEngine();
+    if (!engine || !arrangement) return;
+    const result: EditResult = deleteCycles(engine.code, arrangement, start, end);
+    if (result.ok) replaceRanges(engine.view, result.edits, 'timeline.structure');
   };
 
   const onSectionClick = (section: SongSection, altKey: boolean) => {
@@ -278,6 +300,7 @@ export default function TimelineStrip() {
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onDoubleClick={onDoubleClick}
+              onContextMenu={onContextMenu}
             >
               <TimelineRuler
                 cycles={displayCycles}
@@ -332,6 +355,47 @@ export default function TimelineStrip() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* right-click menu: delete a cycle (or the whole section) everywhere */}
+      {cycleMenu && shared && (
+        <>
+          <div
+            className="fixed inset-0 z-20"
+            onClick={() => setCycleMenu(null)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setCycleMenu(null);
+            }}
+          />
+          <div
+            className="fixed z-30 min-w-36 rounded-sm border border-line-bright bg-surface-2 py-1 shadow-[0_4px_16px_rgba(0,0,0,0.6)]"
+            style={{ left: cycleMenu.x, top: cycleMenu.y + 6 }}
+          >
+            <div className="px-2 pb-1 silkscreen">cycle {cycleMenu.cycle}</div>
+            <button
+              type="button"
+              disabled={shared.totalCycles <= 1}
+              onClick={() => removeCycles(cycleMenu.cycle, cycleMenu.cycle + 1)}
+              className="block w-full px-2 py-0.5 text-left text-[11px] text-text-dim transition-colors hover:bg-ember/10 hover:text-ember disabled:opacity-40"
+            >
+              delete cycle {cycleMenu.cycle}
+            </button>
+            {(() => {
+              const section = shared.sections.find((s) => cycleMenu.cycle >= s.start && cycleMenu.cycle < s.end);
+              if (!section || section.end - section.start >= shared.totalCycles) return null;
+              return (
+                <button
+                  type="button"
+                  onClick={() => removeCycles(section.start, section.end)}
+                  className="block w-full px-2 py-0.5 text-left text-[11px] text-text-dim transition-colors hover:bg-ember/10 hover:text-ember"
+                >
+                  delete section · cycles {section.start}–{section.end}
+                </button>
+              );
+            })()}
+          </div>
+        </>
       )}
 
       {arrangeOpen && <ArrangeDialog onClose={() => setArrangeOpen(false)} />}

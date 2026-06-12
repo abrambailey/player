@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { recognizeArrangement } from '@/lib/timeline/recognize';
 import {
   addVariant,
+  deleteCycles,
   deleteSection,
   dragBoundary,
   duplicateSection,
@@ -124,6 +125,47 @@ describe('section ops', () => {
     const next = apply(DOC, result.edits);
     expect(next).toContain('<verse@8 chorus@4>');
     expect(next).toContain('<0@2 1@10>');
+  });
+});
+
+describe('deleteCycles', () => {
+  it('shrinks spanning slots to take one cycle out of the middle', () => {
+    const result = deleteCycles(DOC, arr(), 6, 7);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const next = apply(DOC, result.edits);
+    expect(next).toContain('<intro@4 verse@7 chorus@4>');
+    expect(next).toContain('<~@4 0@2 1@9>');
+    expect(recognizeArrangement(next)!.shared!.totalCycles).toBe(15);
+  });
+
+  it('drops slots that fall entirely inside the window', () => {
+    const result = deleteCycles(DOC, arr(), 4, 6);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const next = apply(DOC, result.edits);
+    expect(next).toContain('<intro@4 verse@6 chorus@4>');
+    expect(next).toContain('<~@4 1@10>');
+  });
+
+  it('needs no slot edges at the endpoints, unlike deleteSection', () => {
+    // voice 2's 1@10 spans cycle 12 — deleteSection refuses, this shrinks
+    const result = deleteCycles(DOC, arr(), 12, 16);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const next = apply(DOC, result.edits);
+    expect(next).toContain('<intro@4 verse@8>');
+    expect(next).toContain('<~@4 0@2 1@6>');
+  });
+
+  it('refuses to delete the whole song', () => {
+    expect(deleteCycles(DOC, arr(), 0, 16).ok).toBe(false);
+  });
+
+  it('refuses stale docs and arrange() voices', () => {
+    expect(deleteCycles('changed', arr(), 0, 1).ok).toBe(false);
+    const doc = `arrange([4, s("bd*4")], [8, s("hh*8")])`;
+    expect(deleteCycles(doc, recognizeArrangement(doc)!, 0, 1).ok).toBe(false);
   });
 });
 
