@@ -1,11 +1,17 @@
 # PLAYER
 
+[Try the demo](https://player-eight-teal.vercel.app/). Export your work before you leave the demo:
+saving between sessions is not supported there.
+
 PLAYER is a local-first song builder for [Strudel](https://strudel.cc). It keeps Strudel code as the
 source of truth while adding visual tools for editing patterns, arranging sections, browsing sounds,
 and controlling playback.
 
 The app is built with Next.js, React, CodeMirror, Strudel, and IndexedDB. Songs are saved in the
 browser, can be exported as `.strudel` files, and can be shared through compressed URL hashes.
+
+Disclaimer: PLAYER was made with ample amounts of vibe coding. Expect experimental edges, especially
+around complex Strudel syntax and browser-specific audio behavior.
 
 ## Features
 
