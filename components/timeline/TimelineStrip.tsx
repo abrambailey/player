@@ -5,6 +5,7 @@ import { usePlayerStore } from '@/lib/state/store';
 import { getEngine } from '@/lib/strudel/engine';
 import { setAuditionRange } from '@/lib/strudel/audition';
 import { applyLoopRegion, seekTo } from '@/lib/timeline/actions';
+import { firstEditablePos } from '@/lib/chunks/detect';
 import { arrangementScale } from '@/lib/timeline/recognize';
 import type { SongSection, TimelineLane } from '@/lib/timeline/types';
 import TimelineRuler from './TimelineRuler';
@@ -121,8 +122,13 @@ export default function TimelineStrip() {
   const selectLane = (lane: TimelineLane) => {
     const engine = getEngine();
     if (!engine || timelineStale || !lane.source.range) return;
-    engine.view.dispatch({ selection: { anchor: lane.source.range[0] }, scrollIntoView: true });
+    // land on the lane's first editable pattern (a voice's first variant) so
+    // the side panel opens a grid/roll, not the bare statement head
+    const doc = engine.view.state.doc.toString();
+    const pos = firstEditablePos(doc, lane.source.range) ?? lane.source.range[0];
+    engine.view.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
     engine.view.focus();
+    if (usePlayerStore.getState().panel !== 'chunk') usePlayerStore.getState().setPanel('chunk');
   };
 
   const toggleSolo = async (lane: TimelineLane) => {

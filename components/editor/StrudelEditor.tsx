@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { createEngine, releaseEngine } from '@/lib/strudel/engine';
 import { usePlayerStore } from '@/lib/state/store';
 import { mapAuditionRange, setAuditionRange } from '@/lib/strudel/audition';
-import { detectAllChunks, detectChunk, docParses } from '@/lib/chunks/detect';
+import { detectAllChunks, detectChunk, docParses, firstEditablePos } from '@/lib/chunks/detect';
 import { cancelTimelineAnalysis, runTimelineAnalysis } from '@/lib/timeline/controller';
 import { recognizeArrangement } from '@/lib/timeline/recognize';
 import { writeSource } from '@/lib/codemirror/writeback';
@@ -165,13 +165,14 @@ export default function StrudelEditor({ initialCode, onDocChange }: Props) {
         }),
       ),
     });
-    // land the cursor on the first pattern statement so the side panel has
-    // content right away instead of the "click into a statement" hint
-    const firstChunk = detectAllChunks(initialCode)[0];
-    if (firstChunk) {
-      engine.view.dispatch({ selection: { anchor: firstChunk.statementRange[0] } });
+    // land the cursor on the first editable pattern (a voice's first variant,
+    // or a plain statement) so the side panel opens with a grid/roll right
+    // away instead of the "click into a statement" hint
+    const firstPos = firstEditablePos(initialCode) ?? detectAllChunks(initialCode)[0]?.statementRange[0] ?? null;
+    if (firstPos !== null) {
+      engine.view.dispatch({ selection: { anchor: firstPos } });
     }
-    refreshChunk(initialCode, firstChunk ? firstChunk.statementRange[0] : 0);
+    refreshChunk(initialCode, firstPos ?? 0);
     setArrangement(recognizeArrangement(initialCode));
 
     if (process.env.NODE_ENV === 'development') {

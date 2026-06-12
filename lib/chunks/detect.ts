@@ -87,6 +87,18 @@ export function detectChunk(doc: string, pos: number): ChunkInfo | null {
   return null;
 }
 
+/** the statement-head `stack(...)` arguments, or the expression itself */
+function voiceCandidates(expr: any): any[] {
+  let head: any = expr;
+  while (head?.type === 'CallExpression' && head.callee.type === 'MemberExpression') {
+    head = head.callee.object;
+  }
+  if (head?.type === 'CallExpression' && head.callee.type === 'Identifier' && head.callee.name === 'stack') {
+    return head.arguments;
+  }
+  return [expr];
+}
+
 function findNestedChunk(doc: string, stmtNode: any, pos: number): ChunkInfo | null {
   let label: string | null = null;
   let body = stmtNode;
@@ -97,18 +109,7 @@ function findNestedChunk(doc: string, stmtNode: any, pos: number): ChunkInfo | n
   if (body.type !== 'ExpressionStatement') return null;
   const expr = body.expression;
 
-  const candidates: any[] = [];
-  let head: any = expr;
-  while (head?.type === 'CallExpression' && head.callee.type === 'MemberExpression') {
-    head = head.callee.object;
-  }
-  if (head?.type === 'CallExpression' && head.callee.type === 'Identifier' && head.callee.name === 'stack') {
-    candidates.push(...head.arguments);
-  } else {
-    candidates.push(expr);
-  }
-
-  for (const candidate of candidates) {
+  for (const candidate of voiceCandidates(expr)) {
     if (pos < candidate.start || pos > candidate.end) continue;
     const match = matchVoice(doc, candidate);
     if (match) {
@@ -142,6 +143,40 @@ export function detectAllChunks(doc: string): ChunkInfo[] {
   const statements = parseTopLevel(doc);
   if (!statements) return [];
   return statements.map((node) => buildChunk(doc, node)).filter((c): c is ChunkInfo => c !== null);
+}
+
+/**
+ * First cursor position (in doc order, optionally restricted to `within`)
+ * whose chunk opens a granular editor — a plain editable statement lands on
+ * the statement itself, a pickRestart/arrange voice on its first editable
+ * variant. Null when nothing inside qualifies.
+ */
+export function firstEditablePos(doc: string, within?: [number, number] | null): number | null {
+  const statements = parseTopLevel(doc);
+  if (!statements) return null;
+  const inRange = (p: number) => !within || (p >= within[0] && p < within[1]);
+
+  for (const node of statements) {
+    if (within && (node.end <= within[0] || node.start >= within[1])) continue;
+    const top = buildChunk(doc, node);
+    if (top && top.type !== 'unknown' && inRange(node.start)) return node.start;
+
+    let body = node;
+    if (body.type === 'LabeledStatement') body = body.body;
+    if (body.type !== 'ExpressionStatement') continue;
+    for (const candidate of voiceCandidates(body.expression)) {
+      const match = matchVoice(doc, candidate);
+      const ranges = match
+        ? match.variants.map((v) => v.valueRange)
+        : (matchArrange(doc, candidate)?.slots.map((s) => s.valueRange) ?? []);
+      for (const range of ranges) {
+        if (!inRange(range[0])) continue;
+        const chunk = detectChunk(doc, range[0]);
+        if (chunk && chunk.type !== 'unknown') return range[0];
+      }
+    }
+  }
+  return null;
 }
 
 /** Top-level statement nodes, or null when the doc doesn't parse. */

@@ -6,6 +6,7 @@ import PianoRoll from '@/components/piano-roll/PianoRoll';
 import EffectKnobs from '@/components/knobs/EffectKnobs';
 import SoundBrowser from '@/components/sound-browser/SoundBrowser';
 import InstrumentPicker from './InstrumentPicker';
+import VariantTabs from './VariantTabs';
 
 export default function ChunkPanel() {
   const panel = usePlayerStore((s) => s.panel);
@@ -43,6 +44,7 @@ export default function ChunkPanel() {
           <p className="text-xs text-text-faint">click into a pattern statement to edit it here</p>
         ) : (
           <>
+            <VariantTabs chunk={chunk} />
             <InstrumentPicker chunk={chunk} />
             {chunk.type === 'drums' && <StepSequencer chunk={chunk} />}
             {chunk.type === 'melody' && <PianoRoll chunk={chunk} />}
