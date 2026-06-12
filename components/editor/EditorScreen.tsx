@@ -53,6 +53,27 @@ export default function EditorScreen({ songId }: { songId: string }) {
     saveTimer.current = setTimeout(() => void saveSong(next), 800);
   };
 
+  // global undo/redo — the CodeMirror editor and native inputs handle their
+  // own keymaps; this covers focus anywhere else (grid, roll, knobs, strip)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      const isRedo = (key === 'z' && e.shiftKey) || (key === 'y' && !e.shiftKey);
+      const isUndo = key === 'z' && !e.shiftKey;
+      if (!isUndo && !isRedo) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('.cm-editor, input, textarea, select, [contenteditable="true"]')) return;
+      const engine = getEngine();
+      if (!engine) return;
+      e.preventDefault();
+      if (isRedo) engine.redo();
+      else engine.undo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   // flush pending save when leaving the page
   useEffect(() => {
     const flush = () => {

@@ -186,6 +186,25 @@ export default function TransportBar({ title, onTitleChange, onShare, onExport, 
       <div className="ml-auto flex items-center gap-2">
         <button
           type="button"
+          onClick={() => getEngine()?.undo()}
+          title="undo (⌘Z)"
+          aria-label="Undo"
+          className="h-7 w-7 rounded-sm border border-line bg-surface-2 text-sm leading-none text-text-dim hover:border-line-bright hover:text-text"
+        >
+          ↩
+        </button>
+        <button
+          type="button"
+          onClick={() => getEngine()?.redo()}
+          title="redo (⇧⌘Z)"
+          aria-label="Redo"
+          className="h-7 w-7 rounded-sm border border-line bg-surface-2 text-sm leading-none text-text-dim hover:border-line-bright hover:text-text"
+        >
+          ↪
+        </button>
+        <div className="h-5 w-px bg-line" />
+        <button
+          type="button"
           onClick={() => setTimelineOpen(!timelineOpen)}
           className={`h-7 rounded-sm border px-3 text-xs transition-colors ${
             timelineOpen

@@ -7,6 +7,7 @@ import { getAudioContext, initAudioOnFirstClick, webaudioOutput } from '@strudel
 import { transpiler } from '@strudel/transpiler';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { StateEffect } from '@codemirror/state';
+import { redo as cmRedo, undo as cmUndo } from '@codemirror/commands';
 import type { ReplState } from '@strudel/core';
 import { prebake } from './prebake';
 import { makeFilteredOutput, setOutputErrorHandler } from './audition';
@@ -288,6 +289,15 @@ export class StrudelEngine {
     } else {
       await this.play();
     }
+  }
+
+  /** Undo the last doc edit — typed or written back from the grid/roll/knobs. */
+  undo(): boolean {
+    return cmUndo(this.view);
+  }
+
+  redo(): boolean {
+    return cmRedo(this.view);
   }
 
   get started(): boolean {
