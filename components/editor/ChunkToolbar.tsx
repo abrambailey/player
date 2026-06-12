@@ -73,6 +73,11 @@ export default function ChunkToolbar() {
         {TYPE_LABEL[chunk.type]}
       </span>
       {chunk.label && <span className="text-xs text-text-faint">{chunk.label}:</span>}
+      {chunk.nested && (
+        <span className="text-xs text-text-faint">
+          <span className="text-acid-dim">{chunk.nested.key}</span> · in arrangement
+        </span>
+      )}
 
       <button
         type="button"

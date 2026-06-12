@@ -36,13 +36,24 @@ declare module '@strudel/core' {
   }
   export interface Repl {
     scheduler: Scheduler;
+    state: ReplState;
     evaluate(code: string, autostart?: boolean): Promise<unknown>;
+    /** hot-swap the scheduled pattern (re-applies the editPattern hook) */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    setPattern(pattern: any, autostart?: boolean): Promise<unknown>;
     stop(): void;
     setCode?(code: string): void;
   }
   export function repl(options: Record<string, unknown>): Repl;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   export function silence(): any;
+  /** headless code → pattern evaluation (used by tests; the app goes through StrudelMirror) */
+  export function evaluate(
+    code: string,
+    transpiler?: unknown,
+    transpilerOptions?: unknown,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ): Promise<{ mode: string; pattern: any; meta: unknown }>;
 }
 
 declare module '@strudel/mini' {

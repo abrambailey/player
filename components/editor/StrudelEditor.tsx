@@ -5,6 +5,8 @@ import { createEngine, releaseEngine } from '@/lib/strudel/engine';
 import { usePlayerStore } from '@/lib/state/store';
 import { mapAuditionRange, setAuditionRange } from '@/lib/strudel/audition';
 import { detectAllChunks, detectChunk, docParses } from '@/lib/chunks/detect';
+import { cancelTimelineAnalysis, runTimelineAnalysis } from '@/lib/timeline/controller';
+import { recognizeArrangement } from '@/lib/timeline/recognize';
 import { writeSource } from '@/lib/codemirror/writeback';
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { StateEffect } from '@codemirror/state';
@@ -28,8 +30,19 @@ export default function StrudelEditor({ initialCode, onDocChange }: Props) {
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
-    const { setPlaying, setError, setReady, setBpm, setAudition, setCurrentChunk, setDocBroken, setPanel } =
-      usePlayerStore.getState();
+    const {
+      setPlaying,
+      setError,
+      setReady,
+      setBpm,
+      setAudition,
+      setCurrentChunk,
+      setDocBroken,
+      setPanel,
+      setTimeline,
+      setTimelineStale,
+      setArrangement,
+    } = usePlayerStore.getState();
 
     const refreshChunk = (
       doc: string,
@@ -76,7 +89,12 @@ export default function StrudelEditor({ initialCode, onDocChange }: Props) {
     const engine = createEngine({
       root,
       initialCode,
-      onReady: () => setReady(true),
+      onReady: () => {
+        setReady(true);
+        // initial silent eval so the timeline exists before first play
+        engine.scheduleAnalysisEvaluate(0);
+      },
+      onPatternChange: (pattern, code) => runTimelineAnalysis(pattern, code),
       onToggle: (started) => {
         setPlaying(started);
         if (!started) {
@@ -123,6 +141,15 @@ export default function StrudelEditor({ initialCode, onDocChange }: Props) {
             engine.cancelEvaluate();
           }
         }
+        // the timeline is derived from the last evaluated pattern; flag it
+        // stale until the next successful eval refreshes the analysis
+        setTimelineStale(true);
+        if (!engine.started && doc.trim() !== '' && docParses(doc)) {
+          engine.scheduleAnalysisEvaluate(source ? 300 : 700);
+        }
+        // Tier-2 recognition is acorn-only — cheap enough to run eagerly; a
+        // null keeps the previous arrangement hidden until the doc parses
+        setArrangement(recognizeArrangement(doc));
         onDocChangeRef.current?.(doc);
       },
     });
@@ -145,6 +172,7 @@ export default function StrudelEditor({ initialCode, onDocChange }: Props) {
       engine.view.dispatch({ selection: { anchor: firstChunk.statementRange[0] } });
     }
     refreshChunk(initialCode, firstChunk ? firstChunk.statementRange[0] : 0);
+    setArrangement(recognizeArrangement(initialCode));
 
     if (process.env.NODE_ENV === 'development') {
       // console access for debugging: __player.engine, __player.store.getState()
@@ -153,11 +181,15 @@ export default function StrudelEditor({ initialCode, onDocChange }: Props) {
     }
 
     return () => {
+      cancelTimelineAnalysis();
       releaseEngine(engine);
       setAuditionRange(null);
       setPlaying(false);
       setCurrentChunk(null);
       setAudition(null);
+      setTimeline(null);
+      setTimelineStale(false);
+      setArrangement(null);
     };
     // initialCode is only the mount-time seed; song switches remount via key=
     // eslint-disable-next-line react-hooks/exhaustive-deps

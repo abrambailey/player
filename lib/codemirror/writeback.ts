@@ -7,7 +7,15 @@
 import { Annotation } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 
-export type WriteSource = 'chunk.grid' | 'chunk.roll' | 'chunk.knob' | 'chunk.transform';
+export type WriteSource =
+  | 'chunk.grid'
+  | 'chunk.roll'
+  | 'chunk.knob'
+  | 'chunk.transform'
+  | 'timeline.weights'
+  | 'timeline.structure'
+  | 'timeline.cell'
+  | 'timeline.author';
 
 export const writeSource = Annotation.define<WriteSource>();
 
@@ -23,6 +31,24 @@ export function replaceRange(
     annotations: writeSource.of(source),
   });
   return [range[0], range[0] + text.length];
+}
+
+/**
+ * Apply several non-overlapping replacements as ONE transaction — CodeMirror
+ * resolves all `from`/`to` against the pre-transaction doc, and a single
+ * transaction means a single undo step (a boundary drag across five voices
+ * reverts with one Cmd+Z).
+ */
+export function replaceRanges(
+  view: EditorView,
+  edits: { range: [number, number]; text: string }[],
+  source: WriteSource,
+): void {
+  if (edits.length === 0) return;
+  view.dispatch({
+    changes: edits.map((e) => ({ from: e.range[0], to: e.range[1], insert: e.text })),
+    annotations: writeSource.of(source),
+  });
 }
 
 export function insertAt(view: EditorView, pos: number, text: string, source: WriteSource): void {

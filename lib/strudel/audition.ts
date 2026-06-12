@@ -14,7 +14,7 @@ interface Hap {
 }
 
 /** Observed shapes across strudel versions: offset pairs or line/column spans. */
-type HapLocation =
+export type HapLocation =
   | { start: number; end: number }
   | { start: { line: number; column: number; offset?: number }; end: { line: number; column: number; offset?: number } };
 
@@ -34,7 +34,7 @@ export function mapAuditionRange(mapPos: (pos: number) => number) {
   auditionRange = [mapPos(auditionRange[0]), mapPos(auditionRange[1])];
 }
 
-function locOffsets(loc: HapLocation): [number, number] | null {
+export function locOffsets(loc: HapLocation): [number, number] | null {
   if (typeof loc.start === 'number' && typeof loc.end === 'number') {
     return [loc.start, loc.end];
   }

@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { usePlayerStore } from '@/lib/state/store';
 import { getEngine } from '@/lib/strudel/engine';
 import MasterScope from '@/components/visualizer/MasterScope';
+import { useSongPosition } from './useSongPosition';
+import { formatPosition } from '@/lib/timeline/format';
+import { applyLoopRegion, skipSection } from '@/lib/timeline/actions';
 
 function PlayIcon() {
   return (
@@ -37,7 +40,24 @@ export default function TransportBar({ title, onTitleChange, onShare, onExport, 
   const setBpm = usePlayerStore((s) => s.setBpm);
   const panel = usePlayerStore((s) => s.panel);
   const setPanel = usePlayerStore((s) => s.setPanel);
+  const timeline = usePlayerStore((s) => s.timeline);
+  const loopRegion = usePlayerStore((s) => s.loopRegion);
+  const timelineOpen = usePlayerStore((s) => s.timelineOpen);
+  const setTimelineOpen = usePlayerStore((s) => s.setTimelineOpen);
   const [shared, setShared] = useState(false);
+  const songPos = useSongPosition();
+  const [lastLoop, setLastLoop] = useState<[number, number] | null>(null);
+
+  const hasSections = (timeline?.sections.length ?? 0) > 1;
+
+  const toggleLoop = () => {
+    if (loopRegion) {
+      setLastLoop(loopRegion);
+      void applyLoopRegion(null);
+    } else if (lastLoop) {
+      void applyLoopRegion(lastLoop);
+    }
+  };
 
   const share = async () => {
     await onShare?.();
@@ -113,11 +133,68 @@ export default function TransportBar({ title, onTitleChange, onShare, onExport, 
         </button>
       </div>
 
+      <div className="h-5 w-px bg-line" />
+
+      {/* song position */}
+      <div className="flex items-center gap-1.5">
+        <span className="silkscreen">cycle</span>
+        <button
+          type="button"
+          onClick={() => setTimelineOpen(!timelineOpen)}
+          title="toggle timeline"
+          className="h-7 min-w-16 rounded-sm border border-line bg-background px-2 text-center text-sm text-acid tabular-nums hover:border-acid-dim"
+        >
+          {formatPosition(songPos ?? 0, timeline?.cycles)}
+        </button>
+        <button
+          type="button"
+          onClick={() => void skipSection(-1)}
+          disabled={!hasSections}
+          aria-label="Previous section"
+          className="h-7 w-7 rounded-sm border border-line bg-surface-2 text-text-dim enabled:hover:border-line-bright enabled:hover:text-text disabled:opacity-40"
+        >
+          ⇤
+        </button>
+        <button
+          type="button"
+          onClick={() => void skipSection(1)}
+          disabled={!hasSections}
+          aria-label="Next section"
+          className="h-7 w-7 rounded-sm border border-line bg-surface-2 text-text-dim enabled:hover:border-line-bright enabled:hover:text-text disabled:opacity-40"
+        >
+          ⇥
+        </button>
+        <button
+          type="button"
+          onClick={toggleLoop}
+          disabled={!loopRegion && !lastLoop}
+          aria-label="Toggle loop region"
+          className={`h-7 rounded-sm border px-2 text-xs transition-colors disabled:opacity-40 ${
+            loopRegion
+              ? 'border-acid-dim text-acid shadow-[0_0_8px_var(--glow)]'
+              : 'border-line bg-surface-2 text-text-dim enabled:hover:border-line-bright enabled:hover:text-text'
+          }`}
+        >
+          loop
+        </button>
+      </div>
+
       <div className="hidden lg:block">
         <MasterScope />
       </div>
 
       <div className="ml-auto flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setTimelineOpen(!timelineOpen)}
+          className={`h-7 rounded-sm border px-3 text-xs transition-colors ${
+            timelineOpen
+              ? 'border-acid-dim text-acid'
+              : 'border-line bg-surface-2 text-text-dim hover:border-line-bright hover:text-text'
+          }`}
+        >
+          song
+        </button>
         <button
           type="button"
           onClick={() => setPanel(panel === 'sounds' ? 'chunk' : 'sounds')}
