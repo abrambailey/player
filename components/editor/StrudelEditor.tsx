@@ -56,6 +56,13 @@ export default function StrudelEditor({ initialCode, onDocChange }: Props) {
         const prev = usePlayerStore.getState().currentChunk;
         if (prev) chunk = detectChunk(doc, opts.mapPos(prev.statementRange[0]));
       }
+      if (chunk && chunk.type === 'unknown' && !chunk.nested) {
+        // the cursor is on a voice's head (label / timeline string) — surface
+        // its first editable variant in the panel instead of the uneditable
+        // statement; the cursor stays where the user put it
+        const editable = firstEditablePos(doc, chunk.statementRange);
+        if (editable !== null) chunk = detectChunk(doc, editable) ?? chunk;
+      }
       if (chunk) {
         setDocBroken(false);
         const prev = usePlayerStore.getState().currentChunk;
