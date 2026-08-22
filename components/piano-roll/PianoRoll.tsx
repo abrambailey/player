@@ -142,6 +142,8 @@ export default function PianoRoll({ chunk }: { chunk: ChunkInfo }) {
                       type="button"
                       aria-label={`${pitch} step ${col + 1}${note ? ' (note)' : ''}`}
                       data-note={note ? 'true' : undefined}
+                      // Prevent context menu from opening on right click
+                      onContextMenu={(e) => e.preventDefault()}
                       onPointerDown={(e) => {
                         e.preventDefault();
                         if (note) {
