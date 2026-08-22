@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePlayerStore } from '@/lib/state/store';
 import { getEngine } from '@/lib/strudel/engine';
@@ -47,6 +47,7 @@ export default function TransportBar({ title, onTitleChange, onShare, onExport, 
   const [shared, setShared] = useState(false);
   const songPos = useSongPosition();
   const [lastLoop, setLastLoop] = useState<[number, number] | null>(null);
+  const bpmInputRef = useRef<HTMLInputElement>(null);
 
   const hasSections = (timeline?.sections.length ?? 0) > 1;
 
@@ -66,10 +67,16 @@ export default function TransportBar({ title, onTitleChange, onShare, onExport, 
   };
 
   const changeBpm = (next: number) => {
-    const clamped = Math.min(300, Math.max(20, Math.round(next)));
-    setBpm(clamped);
-    getEngine()?.setBpm(clamped);
-  };
+  const clamped = Math.min(300, Math.max(20, Math.round(next)));
+
+  setBpm(clamped);
+  getEngine()?.setBpm(clamped);
+
+  // visually change the shown number
+  if (bpmInputRef.current) {
+    bpmInputRef.current.value = String(clamped);
+  }
+};
 
   return (
     <header className="flex items-center gap-4 border-b border-line bg-surface px-4 py-2.5">
@@ -115,11 +122,15 @@ export default function TransportBar({ title, onTitleChange, onShare, onExport, 
           −
         </button>
         <input
+          ref={bpmInputRef}
           type="number"
-          value={bpm}
+          // value={bpm}
+          defaultValue={bpm}
           min={20}
           max={300}
-          onChange={(e) => changeBpm(Number(e.target.value))}
+          // onChange={(e) => setBpm(Number(e.target.value))}
+          // added on blur so the number only validates after focus is lost
+          onBlur={(e) => changeBpm(Number(e.target.value))}
           className="h-7 w-14 rounded-sm border border-line bg-background px-1 text-center text-sm text-acid tabular-nums outline-none focus:border-acid-dim [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
           aria-label="Tempo in BPM"
         />
